@@ -5,7 +5,9 @@ import com.ecosio.messaging.model.Contact;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -56,11 +58,39 @@ public class ContactTest extends BaseTest {
     log.info("");
 
     // TODO: implement remaining testcase
+    updateContact(contactsBefore.get(0), updatedContact);
+    List<Contact> contactsAfter = getAllContacts();
+
+    // restore the initial contact, as the app keeps its state between tests
+    // NOTE: cleaning up inside the test is bad practice: if anything fails before this line, the contact
+    //  stays modified and other tests may fail. It would be better to reset the data in @BeforeEach,
+    //  so that every test starts from a known state, regardless of the previous results
+    updateContact(updatedContact, contactsBefore.get(0));
+
+    // compare field by field, as Contact.equals() ignores the id
+    // NOTE: Contact overrides equals() and hashCode() using only firstname and lastname, so two different
+    //  contacts with the same name are considered equal. It would be better to remove these overrides and
+    //  let Lombok's @Data generate them from all fields, then a plain contains() would be enough here
+    assertThat(contactsAfter)
+        .as("contacts after update")
+        .usingRecursiveFieldByFieldElementComparator()
+        .contains(updatedContact)
+        .doesNotContain(contactsBefore.get(0));
   }
 
   @Test
-  void getContactByFirstname() {
+  void getContactsContainingStringValue() throws IOException {
     // TODO: get ALL contacts with the string "name" in it and add assertions
+    List<Contact> contactsByFirstname = getContactByFirstname("name");
+    List<Contact> contactsByLastname = getContactByLastname("name");
+
+    Set<Contact> allMatchingContacts = new HashSet<>();
+    allMatchingContacts.addAll(contactsByFirstname);
+    allMatchingContacts.addAll(contactsByLastname);
+
+    assertThat(allMatchingContacts)
+        .as("contacts with firstname or lastname containing \"name\"")
+        .containsOnly(testContact0, testContact2);
   }
 
 }
