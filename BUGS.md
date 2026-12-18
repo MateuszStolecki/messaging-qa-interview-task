@@ -2,9 +2,21 @@
 
 ## Application bugs
 
-1. Creating a contact can overwrite an existing one: after deleting contact 0, creating contact 7 removes contact 2 (critical, data loss).
-2. Search by firstname returns only the first match and never more than one contact: `name` returns contact 0, but not contact 2.
-3. Search by lastname checks the firstname instead: `Testb` returns an empty list instead of contact 1.
+1. Creating a new contact after a delete silently overwrites another existing contact (critical, data loss):
+    - Steps: start with the initial contacts 0, 1 and 2, delete contact 0, then create contact 7.
+    - Expected: contacts 1, 2 and 7.
+    - Actual: contacts 1 and 7. Contact 2 is gone, and the API still returns 200.
+    - Likely cause: a new contact is stored under a key equal to the number of stored contacts, not under its own ID. After the delete there are 2 contacts, so contact 7 is stored under key 2 and replaces contact 2.
+2. Search by firstname returns only the first match and never more than one contact (high):
+    - Steps: with the initial contacts, call `GET /contact/firstname/name`.
+    - Expected: contacts 0 (`Firstname`) and 2 (`name`).
+    - Actual: contact 0 only.
+    - Likely cause: the search stops at the first matching contact (`findFirst()`) instead of collecting all matches.
+3. Search by lastname checks the firstname instead of the lastname (high):
+    - Steps: with the initial contacts, call `GET /contact/lastname/Testb`.
+    - Expected: contact 1 (`Testa Testb`).
+    - Actual: an empty list.
+    - Likely cause: the lastname search filters on the firstname field. With the initial data, `GET /contact/lastname/name` returns the correct contacts only by coincidence, because their firstnames also contain `name`.
 
 ## Inconsistencies and design issues
 
